@@ -6,7 +6,16 @@ The Solis dataset and course helpers for the Lakeflow Spark Declarative Pipeline
 
 1. Sign in to [Databricks Free Edition](https://docs.databricks.com/aws/en/getting-started/free-edition).
 2. Add this repository to your workspace as a Git folder.
-3. Open `00_setup` in the Git folder, attach it to serverless compute, and run its cells in order.
+3. Open `notebooks/00_setup` in the Git folder, attach it to serverless compute, and run its cells in order.
+
+## Repository layout
+
+| Path | What it holds |
+| --- | --- |
+| `solis_data/` | The data generator and the course helpers |
+| `notebooks/` | The setup notebook, and the lab notebooks as chapters are added |
+| `tests/` | Local checks for maintainers |
+| `tools/` | Maintainer scripts, such as rebuilding the reference checksums |
 
 ## What version 0.1.0 contains
 

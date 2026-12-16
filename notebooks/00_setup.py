@@ -5,17 +5,19 @@
 
 # COMMAND ----------
 
-from solis_data import setup_course
+from solis_data import setup_course, release, released, show_release, verify_setup
 setup_course()
 
 # COMMAND ----------
 
-from solis_data import release, released, show_release, verify_setup
 release("d000")
 
 # COMMAND ----------
 
 released()
+
+# COMMAND ----------
+
 show_release("d000")
 
 # COMMAND ----------
