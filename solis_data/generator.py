@@ -496,7 +496,8 @@ def write_releases(out_dir, seed=C.SEED, log=print):
         with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, indent=2)
         manifests.append(manifest)
-        log(f"  prepared {writer.release_id}: {len(writer.files)} files")
+        count = len(writer.files)
+        log(f"  prepared {writer.release_id}: {count} {'file' if count == 1 else 'files'}")
     info = {"dataset_version": C.DATASET_VERSION, "seed": seed,
             "releases": [m["release_id"] for m in manifests], "dataset_checksum": dataset_checksum(manifests)}
     os.makedirs(os.path.join(out_dir, "_course"), exist_ok=True)

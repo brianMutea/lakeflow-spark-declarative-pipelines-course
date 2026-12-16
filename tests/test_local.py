@@ -72,16 +72,36 @@ def main():
         # Helpers, with a local folder standing in for /Volumes/<catalog>
         os.environ["SOLIS_VOLUME_ROOT"] = os.path.join(second, "volume_root")
         import solis_data as sd
-        assert sd.setup_course()
+        from solis_data import workspace
+        sd.setup_course()
+        checked, problems, _ = workspace._check_files()
+        assert checked and not problems, problems
         sd.release("d000")
         sd.release("d000")
+        assert len(workspace._log()) == 1, "a second release added a duplicate record"
         try:
             sd.release("d002")
         except ValueError as error:
             print(f"out of order refused: {error}")
         sd.released()
         sd.show_release("d000")
-        assert sd.verify_setup()
+        sd.verify_setup()
+        assert all(ok is not False for _, ok, _ in workspace._verify_results())
+
+        # Running the setup again keeps what the learner has already released
+        sd.setup_course()
+        sd.setup_course(force=True)
+        assert [e["release_id"] for e in workspace._log()] == ["d000"]
+        assert all(ok is not False for _, ok, _ in workspace._verify_results())
+
+        # A release interrupted before it's logged can simply be run again
+        sd.release("d001")
+        log = workspace._log()
+        workspace._write_json(workspace._log_path(), log[:-1])
+        sd.release("d001")
+        assert [e["release_id"] for e in workspace._log()] == ["d000", "d001"]
+        assert all(ok is not False for _, ok, _ in workspace._verify_results())
+
         sd.reset_lab("setup")
         print("\nAll local checks passed.")
 

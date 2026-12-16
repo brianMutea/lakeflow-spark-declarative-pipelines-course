@@ -71,8 +71,22 @@ def _read_json(path, default=None):
 
 def _write_json(path, value):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
+    temp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".tmp")
+    with open(temp, "w", encoding="utf-8") as handle:
         json.dump(value, handle, indent=2)
+    os.replace(temp, path)
+
+
+def _copy_into_place(source, target):
+    """Copy a file so the pipeline never sees it half-written.
+
+    The copy goes to a hidden temporary name first, which Spark's file sources skip,
+    and is then renamed to its final name.
+    """
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    temp = os.path.join(os.path.dirname(target), "." + os.path.basename(target) + ".tmp")
+    shutil.copyfile(source, temp)
+    os.replace(temp, target)
 
 
 def _manifest(release_id):
@@ -112,7 +126,7 @@ def _create_objects(catalog):
 
 
 def _check_files():
-    """Compare every prepared file with its manifest and, where available, the published reference."""
+    """Compare every prepared file with its manifest and the reference checksums."""
     reference = _reference_checksums()
     problems, checked = [], 0
     for release_id in _prepared_releases():
@@ -127,7 +141,7 @@ def _check_files():
                 problems.append(f"changed: {release_id}/{f['path']}")
             ref = reference.get(f"{release_id}/{f['path']}") if reference else None
             if reference and ref != actual:
-                problems.append(f"differs from published reference: {release_id}/{f['path']}")
+                problems.append(f"differs from the reference checksum: {release_id}/{f['path']}")
     return checked, problems, reference is not None
 
 
@@ -142,7 +156,6 @@ def _reference_checksums():
 def setup_course(catalog: str = C.DEFAULT_CATALOG, force: bool = False):
     """Create the catalog, schemas and volumes, generate Solis's data, and check every file."""
     _state["catalog"] = catalog
-    started = datetime.now()
     print(f"Solis course setup, dataset version {C.DATASET_VERSION}")
 
     print("1. Creating the catalog, schemas and volumes")
@@ -166,12 +179,9 @@ def setup_course(catalog: str = C.DEFAULT_CATALOG, force: bool = False):
             print(f"    {problem}")
         print("  Run setup_course(force=True) to rebuild the files.")
     else:
-        source = "the published reference" if has_reference else "their manifests (no published reference yet)"
+        source = "the reference checksums" if has_reference else "their manifests"
         print(f"  all {checked} files match {source}")
-
-    seconds = (datetime.now() - started).total_seconds()
-    print(f"Setup finished in {seconds:.0f} seconds.")
-    return not problems
+    print("Setup finished." if not problems else "Setup finished with problems.")
 
 
 # ---------------------------------------------------------------------------
@@ -195,13 +205,12 @@ def release(release_id: str):
         raise ValueError(f"Deliveries go out in order. The next one is {expected}.")
 
     for f in manifest["files"]:
-        source = os.path.join(_prepared(), release_id, f["path"])
-        target = os.path.join(_source_files(), f["path"])
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(source, target)
+        _copy_into_place(os.path.join(_prepared(), release_id, f["path"]),
+                         os.path.join(_source_files(), f["path"]))
     log.append({"release_id": release_id, "released_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     _write_json(_log_path(), log)
-    print(f"Released {release_id}: {len(manifest['files'])} file(s) delivered to landing.source_files.")
+    count = len(manifest["files"])
+    print(f"Released {release_id}: {count} {'file' if count == 1 else 'files'} delivered to landing.source_files.")
 
 
 def released():
@@ -209,11 +218,10 @@ def released():
     log = _log()
     if not log:
         print("No deliveries released yet.")
-        return []
+        return
     print("Released deliveries:")
     for entry in log:
         print(f"  {entry['release_id']}  released {entry['released_at']}")
-    return [entry["release_id"] for entry in log]
 
 
 def show_release(release_id: str):
@@ -227,15 +235,14 @@ def show_release(release_id: str):
     for f in manifest["files"]:
         location = f"landing/source_files/{f['path']}"
         print(f"  {f['system']:<4} {f['entity']:<18} {location}  ({f['bytes']:,} bytes)")
-    return [f["path"] for f in manifest["files"]]
 
 
 # ---------------------------------------------------------------------------
 # Verification and resets
 # ---------------------------------------------------------------------------
 
-def verify_setup():
-    """Check that the workspace is ready for the next lab."""
+def _verify_results():
+    """Run the workspace checks and return (name, passed, hint) rows. passed is None when skipped."""
     results = []
 
     def record(name, ok, hint=""):
@@ -281,7 +288,12 @@ def verify_setup():
 
     record("Product reference", "d000" in log_ids and any(p.startswith("pim/product_reference/") for p in actual_files),
            "release d000 first.")
+    return results
 
+
+def verify_setup():
+    """Check that the course catalog, schemas, volumes and files are ready."""
+    results = _verify_results()
     print("Solis workspace check")
     for name, ok, hint in results:
         status = "SKIP" if ok is None else ("PASS" if ok else "FAIL")
@@ -291,7 +303,6 @@ def verify_setup():
         print(line)
     passed = all(ok is not False for _, ok, _ in results)
     print("Ready." if passed else "Fix the failed checks, then run verify_setup() again.")
-    return passed
 
 
 def reset_lab(name: str):
