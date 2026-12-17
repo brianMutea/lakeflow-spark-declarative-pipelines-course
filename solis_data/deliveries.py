@@ -155,10 +155,6 @@ def write_deliveries(folder):
         planted_case(d001, "duplicate_export", "Duplicate export file", "order", record["order_id"],
                      "Two bronze rows with the same event_id, one row in silver", 2)
 
-    # Live checkouts for the Chapter 2 Kafka demo, outside the order history
-    demo = generate_orders(rng, us_eu_customers, products, popularity, [date(2026, 1, 4)], 50, 900001)
-    write_kafka_events(folder, d001, "checkout_events", C.CHECKOUT_TOPIC,
-                       [order_event(o, o["placed_at"]) for o in demo])
     deliveries.append(d001)
 
     # --- d002: January 1, plus the late December 31 export ---

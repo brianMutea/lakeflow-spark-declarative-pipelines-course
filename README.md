@@ -28,7 +28,7 @@ Solis's data comes from five systems: the order system, the payment provider, th
 
 ## Kafka
 
-Some labs read from Kafka on Confluent Cloud. The helpers `publish_demo_checkouts()`, `publish_apac_orders()` and `publish_retention_test()` send the course's events to your topics. They read your Confluent Cloud connection details from a Databricks secret scope named `solis_kafka`, with the keys `bootstrap_servers`, `api_key` and `api_secret`. Chapter 2 walks through creating it.
+From Chapter 5, some labs read from Kafka on Confluent Cloud. The helpers `publish_apac_orders()` and `publish_retention_test()` send the course's events to your topics, and each topic gets them only once, so your counts match the expected results. They read your Confluent Cloud connection details from a Databricks secret scope named `solis_kafka`, with the keys `bootstrap_servers`, `api_key` and `api_secret`. Chapter 5 walks through creating it.
 
 ## Repository layout
 

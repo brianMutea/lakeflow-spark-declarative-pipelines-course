@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-DATASET_VERSION = "1.0.0"
+DATASET_VERSION = "1.1.0"
 
 CATALOG = "solis_dev"
 
@@ -59,7 +59,6 @@ SECOND_CATEGORY_CHANGE = ("P0010", "Accessories")
 # KAFKA ON CONFLUENT CLOUD
 # ============================================
 KAFKA_SECRET_SCOPE = "solis_kafka"
-CHECKOUT_TOPIC = "solis.dev.checkout.events.v1"
 APAC_ORDERS_TOPIC = "solis.dev.apac.orders.v1"
 FRAUD_TOPIC = "solis.dev.fraud.order-events.v1"
 RETENTION_TOPIC = "solis.dev.orders.retention-test.v1"

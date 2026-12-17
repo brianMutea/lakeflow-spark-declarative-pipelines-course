@@ -1,11 +1,15 @@
 import json
+from datetime import datetime, timezone
 
 from . import config as C
-from .workspace import PREPARED, read_manifest, released_ids
+from .workspace import PREPARED, read_json, read_manifest, released_ids, write_json
+
+# Each topic gets the course's events once, so the counts in bronze match the manifest
+PUBLISH_LOG = f"{PREPARED}/_course/publish_log.json"
 
 
-def kafka_options():
-    """Connection options for Confluent Cloud, read from the course's secret scope"""
+def producer_options():
+    """Connection options for sending events to Confluent Cloud, read from the course's secret scope"""
     from databricks.sdk.runtime import dbutils
 
     api_key = dbutils.secrets.get(C.KAFKA_SECRET_SCOPE, "api_key")
@@ -33,27 +37,32 @@ def prepared_events(release_id, name):
 
 
 def publish(topic, events):
-    """Send events to a Kafka topic, keyed by order_id"""
+    """Send events to a Kafka topic, keyed by order_id. A topic only gets them once."""
+    log = read_json(PUBLISH_LOG, [])
+    if topic in [entry["topic"] for entry in log]:
+        print(f"{topic} already has the course's events. Nothing to do.")
+        return
+
     from pyspark.sql import SparkSession
 
     spark = SparkSession.getActiveSession()
     messages = [(str(e["order_id"]), json.dumps(e)) for e in events]
     (spark.createDataFrame(messages, "key string, value string")
         .write.format("kafka")
-        .options(**kafka_options())
+        .options(**producer_options())
         .option("topic", topic)
         .save())
+
+    # Record the topic only once every event is sent
+    log.append({"topic": topic, "events": len(events),
+                "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    write_json(PUBLISH_LOG, log)
     print(f"Published {len(events)} events to {topic}")
 
 
 # ============================================
 # THE COURSE'S KAFKA EVENTS
 # ============================================
-def publish_demo_checkouts():
-    """Chapter 2: live checkouts for the Kafka demo"""
-    publish(C.CHECKOUT_TOPIC, prepared_events("d001", "checkout_events"))
-
-
 def publish_apac_orders():
     """Chapter 5: the APAC live feed, starting with the last week of January sent again"""
     publish(C.APAC_ORDERS_TOPIC, prepared_events("d007_02", "apac_orders"))
