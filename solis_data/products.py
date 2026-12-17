@@ -92,8 +92,31 @@ def generate_products():
     return products
 
 
+def change_category(products, product_id, category):
+    """Return a copy of the catalog with one product moved to another category"""
+    return [dict(p, category=category) if p["product_id"] == product_id else p for p in products]
+
+
+def catalog_changes_feb_10(products):
+    """The catalog on February 10, 2026: one product added, one corrected and one removed"""
+    added = {
+        "product_id": f"P{len(products) + 1:04d}",
+        "product_name": "Stride Trail Socks",
+        "category": "Trail Running",
+        "unit_price": 16.99,
+        "currency_code": "USD",
+        "is_active": True,
+    }
+    corrected_id = "P0023"   # Stride Cap, repriced
+    removed_id = products[-1]["product_id"]
+
+    catalog = [dict(p, unit_price=24.99) if p["product_id"] == corrected_id else p
+               for p in products if p["product_id"] != removed_id]
+    return catalog + [added], (added["product_id"], corrected_id, removed_id)
+
+
 def write_product_reference(products, path, snapshot_date, snapshot_version):
-    """Write the catalog system's product reference CSV"""
+    """Write the catalog system's product reference or snapshot CSV"""
     columns = ["product_id", "product_name", "category", "unit_price",
                "currency_code", "is_active", "snapshot_date", "snapshot_version"]
 

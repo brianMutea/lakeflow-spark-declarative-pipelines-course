@@ -5,11 +5,11 @@
 
 # COMMAND ----------
 
-from solis_data import setup_course, release, released, show_release, verify_setup
+from solis_data import setup_solis_data, release, released, show_release, verify_setup
 
 # COMMAND ----------
 
-setup_course()
+setup_solis_data()
 
 # COMMAND ----------
 

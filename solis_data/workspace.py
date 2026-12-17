@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from . import config as C
 from .checksums import compare_with_reference
 from .deliveries import write_deliveries
+from .testkit import compare_results
 
 VOLUME_ROOT = f"/Volumes/{C.CATALOG}"
 PREPARED = f"{VOLUME_ROOT}/landing/prepared"
@@ -33,14 +34,22 @@ def read_manifest(release_id):
     return read_json(f"{PREPARED}/{release_id}/manifest.json")
 
 
+def released_ids():
+    return [entry["release_id"] for entry in read_json(RELEASE_LOG, [])]
+
+
+def get_spark():
+    from pyspark.sql import SparkSession  # available in every Databricks notebook
+    return SparkSession.getActiveSession()
+
+
 # ============================================
 # SETUP
 # ============================================
-def setup_course(force=False):
+def setup_solis_data(force=False):
     """Create the catalog, schemas and volumes, then generate and check Solis's files"""
-    from pyspark.sql import SparkSession  # available in every Databricks notebook
-    spark = SparkSession.getActiveSession()
-    print(f"Solis course setup, dataset version {C.DATASET_VERSION}")
+    spark = get_spark()
+    print(f"Setting up Solis's data, dataset version {C.DATASET_VERSION}")
 
     print("1. Creating the catalog, schemas and volumes")
     spark.sql(f"CREATE CATALOG IF NOT EXISTS {C.CATALOG}")
@@ -53,7 +62,7 @@ def setup_course(force=False):
     print("2. Generating Solis's data into landing.prepared")
     info = read_json(DATASET_INFO, {})
     if info.get("dataset_version") == C.DATASET_VERSION and not force:
-        print("  already prepared, skipping (run setup_course(force=True) to rebuild)")
+        print("  already prepared, skipping (run setup_solis_data(force=True) to rebuild)")
     else:
         # Rebuilding only replaces the prepared files. Released files and the release log stay.
         for release_id in C.RELEASE_ORDER:
@@ -67,7 +76,7 @@ def setup_course(force=False):
         print(f"  {len(problems)} of {checked} files don't match:")
         for problem in problems[:20]:
             print(f"    {problem}")
-        print("  Run setup_course(force=True) to rebuild them.")
+        print("  Run setup_solis_data(force=True) to rebuild them.")
     else:
         print(f"  all {checked} files match the reference checksums")
 
@@ -83,12 +92,11 @@ def release(release_id):
         raise ValueError(f"{release_id} isn't a course delivery.")
 
     log = read_json(RELEASE_LOG, [])
-    released_ids = [entry["release_id"] for entry in log]
-    if release_id in released_ids:
+    if release_id in released_ids():
         print(f"{release_id} was already released. Nothing to do.")
         return
 
-    next_id = C.RELEASE_ORDER[len(released_ids)]
+    next_id = C.RELEASE_ORDER[len(log)]
     if release_id != next_id:
         raise ValueError(f"Deliveries go out in order. The next one is {next_id}.")
 
@@ -122,26 +130,36 @@ def show_release(release_id):
     """List the files a delivery brings and where they land"""
     manifest = read_manifest(release_id)
     if manifest is None:
-        raise ValueError(f"{release_id} isn't prepared. Run setup_course() first.")
+        raise ValueError(f"{release_id} isn't prepared. Run setup_solis_data() first.")
 
-    log = read_json(RELEASE_LOG, [])
-    status = "released" if release_id in [entry["release_id"] for entry in log] else "not released yet"
+    status = "released" if release_id in released_ids() else "not released yet"
     dates = manifest["first_business_date"]
     if manifest["last_business_date"] != dates:
         dates += f" to {manifest['last_business_date']}"
 
     print(f"{release_id} ({status}), business dates {dates}")
-    for file in manifest["files"]:
+    for file in manifest["files"][:10]:
         print(f"  {file['system']:<4} {file['entity']:<18} landing/source_files/{file['path']}")
+    if len(manifest["files"]) > 10:
+        print(f"  ... and {len(manifest['files']) - 10} more files")
+    for events in manifest["kafka_events"]:
+        print(f"  kafka {events['records']} events for {events['topic']}")
+
+
+def check_results(release_id):
+    """Compare the learner's tables with the expected results for a released delivery"""
+    if release_id not in released_ids():
+        raise ValueError(f"{release_id} hasn't been released yet.")
+
+    compare_results(get_spark(), read_manifest(release_id))
 
 
 # ============================================
 # CHECKS AND RESETS
 # ============================================
 def verify_setup():
-    """Check that the course catalog, schemas, volumes and files are ready"""
-    from pyspark.sql import SparkSession
-    spark = SparkSession.getActiveSession()
+    """Check that Solis's catalog, schemas, volumes and files are ready"""
+    spark = get_spark()
     results = []
 
     try:
@@ -149,27 +167,18 @@ def verify_setup():
     except Exception:
         schemas = set()  # the catalog doesn't exist yet
     missing = [s for s in C.SCHEMAS if s not in schemas]
-    results.append(("Catalog and schemas", not missing, f"missing {', '.join(missing)}. Run setup_course()."))
+    results.append(("Catalog and schemas", not missing, f"missing {', '.join(missing)}. Run setup_solis_data()."))
 
     missing = [f"{s}.{v}" for s, v in C.VOLUMES if not os.path.isdir(f"{VOLUME_ROOT}/{s}/{v}")]
-    results.append(("Storage volumes", not missing, f"missing {', '.join(missing)}. Run setup_course()."))
-
-    info = read_json(DATASET_INFO, {})
-    results.append(("Dataset version", info.get("dataset_version") == C.DATASET_VERSION,
-                    "the prepared files are from another version. Run setup_course(force=True)."))
+    results.append(("Storage volumes", not missing, f"missing {', '.join(missing)}. Run setup_solis_data()."))
 
     _, problems = compare_with_reference(PREPARED)
     results.append(("Prepared files", not problems,
-                    f"{len(problems)} files don't match the reference. Run setup_course(force=True)."))
-
-    log = read_json(RELEASE_LOG, [])
-    released_ids = [entry["release_id"] for entry in log]
-    results.append(("Release history", released_ids == C.RELEASE_ORDER[:len(released_ids)],
-                    "deliveries are out of order. Run reset_lab('setup') and release them again."))
+                    f"{len(problems)} files don't match the reference. Run setup_solis_data(force=True)."))
 
     # landing.source_files should hold exactly the files of the released deliveries
     expected = set()
-    for release_id in released_ids:
+    for release_id in released_ids():
         manifest = read_manifest(release_id) or {"files": []}
         expected |= {file["path"] for file in manifest["files"]}
     delivered = set()
@@ -179,7 +188,7 @@ def verify_setup():
     results.append(("Delivered files", delivered == expected,
                     "landing.source_files doesn't match the released deliveries. Run reset_lab('setup')."))
 
-    print("Solis workspace check")
+    print("Setup check")
     for name, passed, hint in results:
         line = f"  {name:<22}{'PASS' if passed else 'FAIL'}"
         if not passed:

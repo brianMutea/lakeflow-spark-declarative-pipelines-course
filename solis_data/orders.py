@@ -18,7 +18,7 @@ def product_popularity(rng, products):
     """A few products sell far more than the rest"""
     ranks = list(range(len(products)))
     rng.shuffle(ranks)
-    return [1 / (rank + 1) for rank in ranks]
+    return {p["product_id"]: 1 / (rank + 1) for p, rank in zip(products, ranks)}
 
 
 def daily_order_counts(rng, days, total):
@@ -31,11 +31,12 @@ def daily_order_counts(rng, days, total):
 
 def build_lines(rng, products, popularity):
     num_lines = rng.choices(LINES_PER_ORDER, weights=LINES_WEIGHTS)[0]
+    weights = [popularity[p["product_id"]] for p in products]
 
     # Pick different products for each line
     chosen = []
     while len(chosen) < num_lines:
-        product = rng.choices(products, weights=popularity)[0]
+        product = rng.choices(products, weights=weights)[0]
         if product not in chosen:
             chosen.append(product)
 
@@ -104,6 +105,14 @@ def make_double_charge_order(orders, products):
         "line_amount": shoes["unit_price"],
     }]
     order["order_amount"] = shoes["unit_price"]
+    return order
+
+
+def make_denver_order(orders):
+    """After the move, the Chicago customer orders again, now from Denver"""
+    order = next(o for o in orders if o["region"] == "us" and o["placed_at"] > C.MOVE_TO_DENVER_AT)
+    order["customer_id"] = C.CHICAGO_CUSTOMER_ID
+    return order
 
 
 def order_event(order, published_at):
