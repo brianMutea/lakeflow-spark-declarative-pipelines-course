@@ -33,5 +33,10 @@ def compare_results(spark, manifest):
 
     if manifest["planted_cases"]:
         print(f"Planted cases in {manifest['release_id']}")
+        # One line per case, listing the records it covers
+        cases = {}
         for case in manifest["planted_cases"]:
-            print(f"  {case['case_name']}: {case['entity_type']} {case['entity_id']}. {case['expected_outcome']}")
+            cases.setdefault((case["case_name"], case["entity_type"]), []).append(case["entity_id"])
+        for (name, entity_type), ids in cases.items():
+            label = entity_type if len(ids) == 1 else f"{entity_type}s"
+            print(f"  {name}: {len(ids)} {label} ({', '.join(ids)})")
