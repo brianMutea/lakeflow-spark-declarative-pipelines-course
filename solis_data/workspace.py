@@ -11,6 +11,7 @@ from .testkit import compare_results
 VOLUME_ROOT = f"/Volumes/{C.CATALOG}"
 PREPARED = f"{VOLUME_ROOT}/landing/prepared"
 SOURCE_FILES = f"{VOLUME_ROOT}/landing/source_files"
+ORDER_FILES = f"{VOLUME_ROOT}/sandbox/order_files"
 
 # The course keeps its own records next to the prepared deliveries
 DATASET_INFO = f"{PREPARED}/_course/dataset.json"
@@ -152,6 +153,67 @@ def check_results(release_id):
         raise ValueError(f"{release_id} hasn't been released yet.")
 
     compare_results(get_spark(), read_manifest(release_id))
+
+
+# ============================================
+# LAB 2.4: INGESTION SANDBOX
+# ============================================
+def prepare_ingestion_sandbox():
+    """Copy the June 14 US export into an empty sandbox volume"""
+    spark = get_spark()
+    spark.sql(f"CREATE VOLUME IF NOT EXISTS {C.CATALOG}.sandbox.order_files")
+    if os.listdir(ORDER_FILES) or spark.catalog.tableExists(f"{C.CATALOG}.sandbox.order_events"):
+        raise ValueError("The sandbox already contains files or an order_events table. Check your Lab 2.4 progress.")
+
+    name = "orders_us_20250614_001.json"
+    shutil.copyfile(f"{SOURCE_FILES}/oms/order_events/us/2025-06-14/{name}", f"{ORDER_FILES}/{name}")
+    print(f"Copied {ORDER_FILES}/{name}")
+
+
+def read_june_14_export():
+    path = f"{ORDER_FILES}/orders_us_20250614_001.json"
+    if not os.path.isfile(path):
+        raise ValueError("Run prepare_ingestion_sandbox() first.")
+    with open(path) as f:
+        orders = [json.loads(line) for line in f]
+
+    matches = [order for order in orders if order["order_id"] == 5471]
+    if len(matches) != 1 or len(matches[0]["lines"]) != 1:
+        raise ValueError("Expected one order line for order 5471 in the June 14 export.")
+
+    return orders, matches[0]
+
+
+def replace_june_14_export():
+    """Correct the quantity and amounts for order 5471 in the sandbox copy"""
+    orders, order = read_june_14_export()
+    item = order["lines"][0]
+    if item["product_id"] != "P0056" or item["quantity"] != 2:
+        raise ValueError("Expected two units of P0056 before correcting order 5471.")
+
+    item["quantity"] = 1
+    item["line_amount"] = item["unit_price"]
+    order["order_amount"] = item["line_amount"]
+
+    path = f"{ORDER_FILES}/orders_us_20250614_001.json"
+    with open(path, "w") as f:
+        for record in orders:
+            f.write(json.dumps(record) + "\n")
+    print(f"Corrected order 5471 in {path}")
+
+
+def add_june_15_export():
+    """Copy the June 15 US export into the sandbox after the correction"""
+    _, order = read_june_14_export()
+    item = order["lines"][0]
+    if item["quantity"] != 1 or item["line_amount"] != 9.99 or order["order_amount"] != 9.99:
+        raise ValueError("Correct order 5471 in the June 14 export first.")
+
+    name = "orders_us_20250615_001.json"
+    if os.path.exists(f"{ORDER_FILES}/{name}"):
+        raise ValueError("The June 15 export is already in the sandbox.")
+    shutil.copyfile(f"{SOURCE_FILES}/oms/order_events/us/2025-06-15/{name}", f"{ORDER_FILES}/{name}")
+    print(f"Copied {ORDER_FILES}/{name}")
 
 
 # ============================================
