@@ -50,7 +50,7 @@ From Chapter 5, some labs read from Kafka on Confluent Cloud. The helpers `publi
 
 ## Updating the course dataset
 
-You can skip them when following the labs.
+You can skip this section if you're following the labs.
 
 If you change what the generator produces, such as adding a field to an export or moving a file to another delivery, update the dataset version, the reference checksums and the files in `course_dataset/` together. If the generated files and manifests stay the same, you can leave all three unchanged.
 
