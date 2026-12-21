@@ -1,0 +1,151 @@
+product_id,product_name,category,unit_price,currency_code,is_active,snapshot_date,snapshot_version
+P0001,Stride Road Running Shoes,Running,129.99,USD,true,2026-01-07,v003
+P0002,Stride Racing Flats,Running,149.99,USD,true,2026-01-07,v003
+P0003,Stride Running Socks,Running,14.99,USD,true,2026-01-07,v003
+P0004,Stride Running Shorts,Running,34.99,USD,true,2026-01-07,v003
+P0005,Stride Trail Shoes,Trail Running,139.99,USD,true,2026-01-07,v003
+P0006,Stride Trail Vest,Outdoor,89.99,USD,true,2026-01-07,v003
+P0007,Stride Trail Gaiters,Trail Running,24.99,USD,true,2026-01-07,v003
+P0008,Stride Trail Poles,Trail Running,79.99,USD,true,2026-01-07,v003
+P0009,Stride Training Shoes,Training,99.99,USD,true,2026-01-07,v003
+P0010,Stride Gym Gloves,Accessories,19.99,USD,true,2026-01-07,v003
+P0011,Stride Resistance Bands,Training,24.99,USD,true,2026-01-07,v003
+P0012,Stride Training Tee,Training,29.99,USD,true,2026-01-07,v003
+P0013,Stride Walking Shoes,Walking,89.99,USD,true,2026-01-07,v003
+P0014,Stride Walking Socks,Walking,12.99,USD,true,2026-01-07,v003
+P0015,Stride Rain Shell,Walking,119.99,USD,true,2026-01-07,v003
+P0016,Stride Daypack,Outdoor,69.99,USD,true,2026-01-07,v003
+P0017,Stride Water Bottle,Outdoor,19.99,USD,true,2026-01-07,v003
+P0018,Stride Headlamp,Outdoor,39.99,USD,true,2026-01-07,v003
+P0019,Stride Insulated Jacket,Outdoor,179.99,USD,true,2026-01-07,v003
+P0020,Stride Hoodie,Apparel,59.99,USD,true,2026-01-07,v003
+P0021,Stride Leggings,Apparel,49.99,USD,true,2026-01-07,v003
+P0022,Stride Base Layer,Apparel,44.99,USD,true,2026-01-07,v003
+P0023,Stride Cap,Apparel,22.99,USD,true,2026-01-07,v003
+P0024,Stride Armband,Accessories,17.99,USD,true,2026-01-07,v003
+P0025,Stride Insoles,Accessories,29.99,USD,true,2026-01-07,v003
+P0026,Stride Laces,Accessories,7.99,USD,true,2026-01-07,v003
+P0027,Stride Foam Roller,Recovery,34.99,USD,true,2026-01-07,v003
+P0028,Stride Massage Ball,Recovery,14.99,USD,true,2026-01-07,v003
+P0029,Stride Compression Sleeves,Recovery,29.99,USD,true,2026-01-07,v003
+P0030,Stride Recovery Sandals,Recovery,44.99,USD,true,2026-01-07,v003
+P0031,Summit Road Running Shoes,Running,155.99,USD,true,2026-01-07,v003
+P0032,Summit Racing Flats,Running,179.99,USD,true,2026-01-07,v003
+P0033,Summit Running Socks,Running,17.99,USD,true,2026-01-07,v003
+P0034,Summit Running Shorts,Running,41.99,USD,true,2026-01-07,v003
+P0035,Summit Trail Shoes,Trail Running,167.99,USD,true,2026-01-07,v003
+P0036,Summit Trail Vest,Trail Running,107.99,USD,true,2026-01-07,v003
+P0037,Summit Trail Gaiters,Trail Running,29.99,USD,true,2026-01-07,v003
+P0038,Summit Trail Poles,Trail Running,95.99,USD,true,2026-01-07,v003
+P0039,Summit Training Shoes,Training,119.99,USD,true,2026-01-07,v003
+P0040,Summit Gym Gloves,Training,23.99,USD,true,2026-01-07,v003
+P0041,Summit Resistance Bands,Training,29.99,USD,true,2026-01-07,v003
+P0042,Summit Training Tee,Training,35.99,USD,true,2026-01-07,v003
+P0043,Summit Walking Shoes,Walking,107.99,USD,true,2026-01-07,v003
+P0044,Summit Walking Socks,Walking,15.99,USD,true,2026-01-07,v003
+P0045,Summit Rain Shell,Walking,143.99,USD,true,2026-01-07,v003
+P0046,Summit Daypack,Outdoor,83.99,USD,true,2026-01-07,v003
+P0047,Summit Water Bottle,Outdoor,23.99,USD,true,2026-01-07,v003
+P0048,Summit Headlamp,Outdoor,47.99,USD,true,2026-01-07,v003
+P0049,Summit Insulated Jacket,Outdoor,215.99,USD,true,2026-01-07,v003
+P0050,Summit Hoodie,Apparel,71.99,USD,true,2026-01-07,v003
+P0051,Summit Leggings,Apparel,59.99,USD,true,2026-01-07,v003
+P0052,Summit Base Layer,Apparel,53.99,USD,true,2026-01-07,v003
+P0053,Summit Cap,Apparel,27.99,USD,true,2026-01-07,v003
+P0054,Summit Armband,Accessories,21.99,USD,true,2026-01-07,v003
+P0055,Summit Insoles,Accessories,35.99,USD,true,2026-01-07,v003
+P0056,Summit Laces,Accessories,9.99,USD,true,2026-01-07,v003
+P0057,Summit Foam Roller,Recovery,41.99,USD,true,2026-01-07,v003
+P0058,Summit Massage Ball,Recovery,17.99,USD,true,2026-01-07,v003
+P0059,Summit Compression Sleeves,Recovery,35.99,USD,true,2026-01-07,v003
+P0060,Summit Recovery Sandals,Recovery,53.99,USD,true,2026-01-07,v003
+P0061,Glide Road Running Shoes,Running,142.99,USD,true,2026-01-07,v003
+P0062,Glide Racing Flats,Running,164.99,USD,true,2026-01-07,v003
+P0063,Glide Running Socks,Running,15.99,USD,true,2026-01-07,v003
+P0064,Glide Running Shorts,Running,37.99,USD,true,2026-01-07,v003
+P0065,Glide Trail Shoes,Trail Running,153.99,USD,true,2026-01-07,v003
+P0066,Glide Trail Vest,Trail Running,98.99,USD,true,2026-01-07,v003
+P0067,Glide Trail Gaiters,Trail Running,26.99,USD,true,2026-01-07,v003
+P0068,Glide Trail Poles,Trail Running,87.99,USD,true,2026-01-07,v003
+P0069,Glide Training Shoes,Training,109.99,USD,true,2026-01-07,v003
+P0070,Glide Gym Gloves,Training,21.99,USD,true,2026-01-07,v003
+P0071,Glide Resistance Bands,Training,26.99,USD,true,2026-01-07,v003
+P0072,Glide Training Tee,Training,32.99,USD,true,2026-01-07,v003
+P0073,Glide Walking Shoes,Walking,98.99,USD,true,2026-01-07,v003
+P0074,Glide Walking Socks,Walking,13.99,USD,true,2026-01-07,v003
+P0075,Glide Rain Shell,Walking,131.99,USD,true,2026-01-07,v003
+P0076,Glide Daypack,Outdoor,76.99,USD,true,2026-01-07,v003
+P0077,Glide Water Bottle,Outdoor,21.99,USD,true,2026-01-07,v003
+P0078,Glide Headlamp,Outdoor,43.99,USD,true,2026-01-07,v003
+P0079,Glide Insulated Jacket,Outdoor,197.99,USD,true,2026-01-07,v003
+P0080,Glide Hoodie,Apparel,65.99,USD,true,2026-01-07,v003
+P0081,Glide Leggings,Apparel,54.99,USD,true,2026-01-07,v003
+P0082,Glide Base Layer,Apparel,48.99,USD,true,2026-01-07,v003
+P0083,Glide Cap,Apparel,24.99,USD,true,2026-01-07,v003
+P0084,Glide Armband,Accessories,19.99,USD,true,2026-01-07,v003
+P0085,Glide Insoles,Accessories,32.99,USD,true,2026-01-07,v003
+P0086,Glide Laces,Accessories,8.99,USD,true,2026-01-07,v003
+P0087,Glide Foam Roller,Recovery,37.99,USD,true,2026-01-07,v003
+P0088,Glide Massage Ball,Recovery,15.99,USD,true,2026-01-07,v003
+P0089,Glide Compression Sleeves,Recovery,32.99,USD,true,2026-01-07,v003
+P0090,Glide Recovery Sandals,Recovery,48.99,USD,true,2026-01-07,v003
+P0091,Pace Road Running Shoes,Running,116.99,USD,true,2026-01-07,v003
+P0092,Pace Racing Flats,Running,134.99,USD,true,2026-01-07,v003
+P0093,Pace Running Socks,Running,12.99,USD,true,2026-01-07,v003
+P0094,Pace Running Shorts,Running,30.99,USD,true,2026-01-07,v003
+P0095,Pace Trail Shoes,Trail Running,125.99,USD,true,2026-01-07,v003
+P0096,Pace Trail Vest,Trail Running,80.99,USD,true,2026-01-07,v003
+P0097,Pace Trail Gaiters,Trail Running,21.99,USD,true,2026-01-07,v003
+P0098,Pace Trail Poles,Trail Running,71.99,USD,true,2026-01-07,v003
+P0099,Pace Training Shoes,Training,89.99,USD,true,2026-01-07,v003
+P0100,Pace Gym Gloves,Training,17.99,USD,true,2026-01-07,v003
+P0101,Pace Resistance Bands,Training,21.99,USD,true,2026-01-07,v003
+P0102,Pace Training Tee,Training,26.99,USD,true,2026-01-07,v003
+P0103,Pace Walking Shoes,Walking,80.99,USD,true,2026-01-07,v003
+P0104,Pace Walking Socks,Walking,11.99,USD,true,2026-01-07,v003
+P0105,Pace Rain Shell,Walking,107.99,USD,true,2026-01-07,v003
+P0106,Pace Daypack,Outdoor,62.99,USD,true,2026-01-07,v003
+P0107,Pace Water Bottle,Outdoor,17.99,USD,true,2026-01-07,v003
+P0108,Pace Headlamp,Outdoor,35.99,USD,true,2026-01-07,v003
+P0109,Pace Insulated Jacket,Outdoor,161.99,USD,true,2026-01-07,v003
+P0110,Pace Hoodie,Apparel,53.99,USD,true,2026-01-07,v003
+P0111,Pace Leggings,Apparel,44.99,USD,true,2026-01-07,v003
+P0112,Pace Base Layer,Apparel,39.99,USD,true,2026-01-07,v003
+P0113,Pace Cap,Apparel,20.99,USD,true,2026-01-07,v003
+P0114,Pace Armband,Accessories,15.99,USD,true,2026-01-07,v003
+P0115,Pace Insoles,Accessories,26.99,USD,true,2026-01-07,v003
+P0116,Pace Laces,Accessories,6.99,USD,true,2026-01-07,v003
+P0117,Pace Foam Roller,Recovery,30.99,USD,true,2026-01-07,v003
+P0118,Pace Massage Ball,Recovery,12.99,USD,true,2026-01-07,v003
+P0119,Pace Compression Sleeves,Recovery,26.99,USD,true,2026-01-07,v003
+P0120,Pace Recovery Sandals,Recovery,39.99,USD,true,2026-01-07,v003
+P0121,Tempo Road Running Shoes,Running,103.99,USD,true,2026-01-07,v003
+P0122,Tempo Racing Flats,Running,119.99,USD,true,2026-01-07,v003
+P0123,Tempo Running Socks,Running,11.99,USD,true,2026-01-07,v003
+P0124,Tempo Running Shorts,Running,27.99,USD,true,2026-01-07,v003
+P0125,Tempo Trail Shoes,Trail Running,111.99,USD,true,2026-01-07,v003
+P0126,Tempo Trail Vest,Trail Running,71.99,USD,true,2026-01-07,v003
+P0127,Tempo Trail Gaiters,Trail Running,19.99,USD,true,2026-01-07,v003
+P0128,Tempo Trail Poles,Trail Running,63.99,USD,true,2026-01-07,v003
+P0129,Tempo Training Shoes,Training,79.99,USD,true,2026-01-07,v003
+P0130,Tempo Gym Gloves,Training,15.99,USD,true,2026-01-07,v003
+P0131,Tempo Resistance Bands,Training,19.99,USD,true,2026-01-07,v003
+P0132,Tempo Training Tee,Training,23.99,USD,true,2026-01-07,v003
+P0133,Tempo Walking Shoes,Walking,71.99,USD,true,2026-01-07,v003
+P0134,Tempo Walking Socks,Walking,9.99,USD,true,2026-01-07,v003
+P0135,Tempo Rain Shell,Walking,95.99,USD,true,2026-01-07,v003
+P0136,Tempo Daypack,Outdoor,55.99,USD,true,2026-01-07,v003
+P0137,Tempo Water Bottle,Outdoor,15.99,USD,true,2026-01-07,v003
+P0138,Tempo Headlamp,Outdoor,31.99,USD,true,2026-01-07,v003
+P0139,Tempo Insulated Jacket,Outdoor,143.99,USD,true,2026-01-07,v003
+P0140,Tempo Hoodie,Apparel,47.99,USD,true,2026-01-07,v003
+P0141,Tempo Leggings,Apparel,39.99,USD,true,2026-01-07,v003
+P0142,Tempo Base Layer,Apparel,35.99,USD,true,2026-01-07,v003
+P0143,Tempo Cap,Apparel,17.99,USD,true,2026-01-07,v003
+P0144,Tempo Armband,Accessories,13.99,USD,true,2026-01-07,v003
+P0145,Tempo Insoles,Accessories,23.99,USD,true,2026-01-07,v003
+P0146,Tempo Laces,Accessories,5.99,USD,true,2026-01-07,v003
+P0147,Tempo Foam Roller,Recovery,27.99,USD,true,2026-01-07,v003
+P0148,Tempo Massage Ball,Recovery,11.99,USD,true,2026-01-07,v003
+P0149,Tempo Compression Sleeves,Recovery,23.99,USD,true,2026-01-07,v003
+P0150,Tempo Recovery Sandals,Recovery,35.99,USD,true,2026-01-07,v003

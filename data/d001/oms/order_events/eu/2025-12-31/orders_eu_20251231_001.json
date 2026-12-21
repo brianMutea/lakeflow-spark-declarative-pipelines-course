@@ -1,0 +1,1 @@
+{"event_id": "04d56283-77a3-4c25-bc63-04784b3bdf99", "order_id": 10985, "customer_id": 100050, "region": "eu", "business_date": "2025-12-31", "placed_at": "2025-12-31T01:55:05Z", "published_at": "2026-01-01T00:55:00Z", "order_amount": 215.99, "currency_code": "USD", "lines": [{"line_number": 1, "product_id": "P0049", "quantity": 1, "unit_price": 215.99, "line_amount": 215.99}]}

@@ -1,0 +1,2 @@
+shipment_event_id,shipment_id,order_id,shipment_status,sequence_number,occurred_at,published_at
+be855c15-cbfc-4aae-a449-7c2f2b89c5c0,SHP12147,12147,shipped,2,2026-02-10T01:14:59Z,2026-02-16T23:30:00Z
