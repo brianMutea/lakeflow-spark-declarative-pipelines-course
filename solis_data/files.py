@@ -1,7 +1,8 @@
 import csv
+import io
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from . import config as C
 
@@ -17,6 +18,9 @@ TARGET_TABLES = {
     "product_reference": "silver.ref_products",
     "product_snapshots": "bronze.pim_product_snapshots",
 }
+
+# Everything that arrives in 2025 lands together with load_history()
+HISTORY = "history"
 
 
 def text(value):
@@ -41,78 +45,112 @@ def to_json(record):
     return json.dumps(record, default=text)
 
 
-# ============================================
-# DELIVERIES AND THEIR FILES
-# ============================================
-def new_delivery(release_id, first_business_date, last_business_date):
-    return {
-        "release_id": release_id,
-        "first_business_date": first_business_date.isoformat(),
-        "last_business_date": last_business_date.isoformat(),
-        "files": [],
-        "kafka_events": [],
-        "rows": {},           # rows written per target table, readable or not
-        "records": {},        # the records a pipeline can read, per target table
-        "planted_cases": [],
-    }
+def days(first, last):
+    return [first + timedelta(days=n) for n in range((last - first).days + 1)]
 
 
-def write_file(folder, delivery, path, content):
-    full_path = os.path.join(folder, delivery["release_id"], path)
-    os.makedirs(os.path.dirname(full_path), exist_ok=True)
-    with open(full_path, "w", newline="\n") as f:
+def write_text(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", newline="\n") as f:
         f.write(content)
 
 
-def add_file(delivery, path, system, entity, rows, records):
-    table = TARGET_TABLES[entity]
-    delivery["files"].append({"path": path, "system": system, "entity": entity, "records": rows})
-    delivery["rows"][table] = delivery["rows"].get(table, 0) + rows
-    delivery["records"].setdefault(table, []).extend(records)
+# ============================================
+# LANDING WINDOWS
+# ============================================
+def landing_day(arrived_at):
+    """The day a file lands with. Our pipeline runs at 2 a.m., so that's the cut-off:
+    a file that arrives by 02:00 lands with the day before, a file after 02:00 with that day."""
+    if arrived_at.time() <= C.PIPELINE_RUN:
+        return arrived_at.date() - timedelta(days=1)
+    return arrived_at.date()
 
 
-def write_json_lines(folder, delivery, path, system, entity, lines):
-    """Write a JSON Lines file. lines are already JSON text, so a test can plant a broken one."""
-    write_file(folder, delivery, path, "\n".join(lines) + "\n")
-
-    records = []
-    for line in lines:
-        try:
-            records.append(json.loads(line))
-        except json.JSONDecodeError:
-            pass  # a malformed line, which no pipeline can read as a record
-    add_file(delivery, path, system, entity, len(lines), records)
+def window_name(day):
+    return HISTORY if day <= C.HISTORY_END else day.isoformat()
 
 
-def write_csv(folder, delivery, path, system, entity, rows):
-    columns = list(rows[0])
-    full_path = os.path.join(folder, delivery["release_id"], path)
-    os.makedirs(os.path.dirname(full_path), exist_ok=True)
-    with open(full_path, "w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(columns)
+def all_windows():
+    """The history, then every day from FIRST_DAY to LAST_DAY, in the order they land"""
+    return [HISTORY] + [day.isoformat() for day in days(C.FIRST_DAY, C.LAST_DAY)]
+
+
+# ============================================
+# THE FILES SOLIS'S SYSTEMS SEND
+# ============================================
+class Landing:
+    """Every file the source systems send during the course, and when each one arrives"""
+
+    def __init__(self):
+        self.files = []
+        self.kafka_events = []
+        self.planted_cases = []
+
+    def add_file(self, path, system, entity, content, rows, records, arrived_at):
+        self.files.append({"path": path, "system": system, "entity": entity, "content": content,
+                           "rows": rows, "records": records, "arrived_at": arrived_at})
+
+    def add_json_lines(self, path, system, entity, lines, arrived_at):
+        """lines are already JSON text, so a test can plant a broken one"""
+        records = []
+        for line in lines:
+            try:
+                records.append(json.loads(line))
+            except json.JSONDecodeError:
+                pass  # a malformed line, which no pipeline can read as a record
+        self.add_file(path, system, entity, "\n".join(lines) + "\n", len(lines), records, arrived_at)
+
+    def add_csv(self, path, system, entity, rows, arrived_at):
+        content = io.StringIO()
+        writer = csv.writer(content, lineterminator="\n")
+        writer.writerow(list(rows[0]))
         for row in rows:
             writer.writerow([csv_value(v) for v in row.values()])
-    add_file(delivery, path, system, entity, len(rows), rows)
+        self.add_file(path, system, entity, content.getvalue(), len(rows), rows, arrived_at)
 
+    def add_kafka_events(self, day, name, topic, events):
+        """Events a helper publishes to Kafka later. They aren't copied into landing.source_files."""
+        self.kafka_events.append({"window": window_name(day), "path": f"kafka/{name}.json", "topic": topic,
+                                  "content": "\n".join(to_json(e) for e in events) + "\n", "records": len(events)})
 
-def write_kafka_events(folder, delivery, name, topic, events):
-    """Events a helper publishes to Kafka later. They aren't copied into landing.source_files."""
-    path = f"kafka/{name}.json"
-    write_file(folder, delivery, path, "\n".join(to_json(e) for e in events) + "\n")
-    delivery["kafka_events"].append({"path": path, "topic": topic, "records": len(events)})
+    def plant(self, path, case_id, case_name, entity_type, entity_id, expected_outcome, chapter):
+        """Record a planted case. path is the file that carries it, so the case lands with that file."""
+        self.planted_cases.append({
+            "path": path,
+            "case_id": case_id,
+            "case_name": case_name,
+            "entity_type": entity_type,
+            "entity_id": str(entity_id),
+            "expected_outcome": expected_outcome,
+            "chapter": chapter,
+        })
 
+    def write(self, folder):
+        """Write every window's files and its manifest into folder/<window>/"""
+        paths = [file["path"] for file in self.files]
+        if len(paths) != len(set(paths)):
+            raise ValueError("Two files share a path, so one would replace the other in landing.source_files.")
 
-def planted_case(delivery, case_id, case_name, entity_type, entity_id, expected_outcome, chapter):
-    delivery["planted_cases"].append({
-        "release_id": delivery["release_id"],
-        "case_id": case_id,
-        "case_name": case_name,
-        "entity_type": entity_type,
-        "entity_id": str(entity_id),
-        "expected_outcome": expected_outcome,
-        "chapter": chapter,
-    })
+        windows = {}
+        for file in self.files:
+            windows.setdefault(window_name(landing_day(file["arrived_at"])), []).append(file)
+        if set(windows) != set(all_windows()):
+            raise ValueError(f"Every window needs files. Check: {sorted(set(windows) ^ set(all_windows()))}")
+
+        landed = []
+        for window in all_windows():
+            files = sorted(windows[window], key=lambda f: f["path"])
+            for file in files:
+                write_text(os.path.join(folder, window, file["path"]), file["content"])
+            kafka_events = [e for e in self.kafka_events if e["window"] == window]
+            for events in kafka_events:
+                write_text(os.path.join(folder, window, events["path"]), events["content"])
+
+            landed += files
+            paths = {f["path"] for f in files + kafka_events}
+            write_manifest(folder, window, files, kafka_events, landed,
+                           [c for c in self.planted_cases if c["path"] in paths])
+            print(f"  prepared {window}: {len(files)} {'file' if len(files) == 1 else 'files'}")
 
 
 # ============================================
@@ -136,36 +174,29 @@ def table_metrics(table, rows, records):
     return metrics
 
 
-def write_manifest(folder, delivery, released_before):
+def write_manifest(folder, window, files, kafka_events, landed, planted_cases):
+    """A window's files, and what the tables should hold once everything up to this window has landed"""
+    by_table = {}
+    for file in landed:
+        by_table.setdefault(TARGET_TABLES[file["entity"]], []).append(file)
+
     expected = []
-
-    for table in delivery["rows"]:
-        scopes = {"release": [delivery]}
-        # Bronze tables only ever add rows, so they're also checked against everything released so far
-        if table.startswith("bronze."):
-            scopes["cumulative"] = released_before + [delivery]
-
-        for scope, deliveries in scopes.items():
-            rows = sum(d["rows"].get(table, 0) for d in deliveries)
-            records = [r for d in deliveries for r in d["records"].get(table, [])]
-            for metric, value in table_metrics(table, rows, records).items():
-                expected.append({
-                    "release_id": delivery["release_id"],
-                    "scenario_id": f"{delivery['release_id']}_{table.split('.')[1]}",
-                    "target_table": table,
-                    "metric_name": metric,
-                    "expected_value": value,
-                    "scope": scope,
-                })
+    for table, table_files in by_table.items():
+        # Bronze tables keep every file. A reference table holds only the latest one.
+        if not table.startswith("bronze."):
+            table_files = table_files[-1:]
+        rows = sum(f["rows"] for f in table_files)
+        records = [r for f in table_files for r in f["records"]]
+        for metric, value in table_metrics(table, rows, records).items():
+            expected.append({"target_table": table, "metric_name": metric, "expected_value": value})
 
     manifest = {
-        "release_id": delivery["release_id"],
+        "window": window,
         "dataset_version": C.DATASET_VERSION,
-        "first_business_date": delivery["first_business_date"],
-        "last_business_date": delivery["last_business_date"],
-        "files": delivery["files"],
-        "kafka_events": delivery["kafka_events"],
+        "files": [{"path": f["path"], "system": f["system"], "entity": f["entity"], "records": f["rows"],
+                   "arrived_at": f["arrived_at"]} for f in files],
+        "kafka_events": [{"path": e["path"], "topic": e["topic"], "records": e["records"]} for e in kafka_events],
         "expected_results": expected,
-        "planted_cases": delivery["planted_cases"],
+        "planted_cases": planted_cases,
     }
-    write_file(folder, delivery, "manifest.json", json.dumps(manifest, indent=2, default=text))
+    write_text(os.path.join(folder, window, "manifest.json"), json.dumps(manifest, indent=2, default=text))

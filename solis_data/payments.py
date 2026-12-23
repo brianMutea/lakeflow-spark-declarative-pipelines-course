@@ -25,14 +25,15 @@ def payment_event(rng, payment_id, order, status, occurred_at):
 # ============================================
 # PAYMENTS
 # ============================================
-def generate_payments(rng, orders, clean_days=()):
+def generate_payments(rng, orders, clean_days=(), first_number=1):
     """The payment provider's events for every order.
 
     On clean_days every order is paid exactly once, so only the double charge
-    separates that day's booked value from its captured value.
+    separates that day's booked value from its captured value. first_number is the first
+    payment's number, PAY0000001 by default.
     """
     events = []
-    payment_count = 0
+    payment_count = first_number - 1
 
     for order in orders:
         start = order["placed_at"] + timedelta(seconds=rng.randint(5, 60))

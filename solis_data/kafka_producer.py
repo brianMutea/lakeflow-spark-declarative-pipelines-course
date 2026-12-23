@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 
 from . import config as C
-from .workspace import PREPARED, read_json, read_manifest, released_ids, write_json
+from .workspace import PREPARED, landed_windows, read_json, read_manifest, write_json
 
 # Each topic gets the course's events once, so the counts in bronze match the manifest
 PUBLISH_LOG = f"{PREPARED}/_course/publish_log.json"
@@ -25,14 +25,14 @@ def producer_options():
     }
 
 
-def prepared_events(release_id, name):
-    """Read the Kafka events a delivery holds, once the delivery has been released"""
-    if release_id not in released_ids():
-        raise ValueError(f"Release {release_id} first.")
+def prepared_events(day, name):
+    """Read the Kafka events prepared for a day, once that day has landed"""
+    if day not in landed_windows():
+        raise ValueError(f"Run land_day(\"{day}\") first.")
 
-    manifest = read_manifest(release_id)
+    manifest = read_manifest(day)
     path = next(e["path"] for e in manifest["kafka_events"] if e["path"].endswith(f"{name}.json"))
-    with open(f"{PREPARED}/{release_id}/{path}") as f:
+    with open(f"{PREPARED}/{day}/{path}") as f:
         return [json.loads(line) for line in f]
 
 
@@ -65,9 +65,9 @@ def publish(topic, events):
 # ============================================
 def publish_apac_orders():
     """Chapter 5: the APAC live feed, starting with the last week of January sent again"""
-    publish(C.APAC_ORDERS_TOPIC, prepared_events("d007_02", "apac_orders"))
+    publish(C.APAC_ORDERS_TOPIC, prepared_events(C.APAC_LAUNCH_DAY.isoformat(), "apac_orders"))
 
 
 def publish_retention_test():
     """Chapter 10: a copy of the APAC events in a topic that deletes old messages quickly"""
-    publish(C.RETENTION_TOPIC, prepared_events("d007_02", "apac_orders"))
+    publish(C.RETENTION_TOPIC, prepared_events(C.APAC_LAUNCH_DAY.isoformat(), "apac_orders"))

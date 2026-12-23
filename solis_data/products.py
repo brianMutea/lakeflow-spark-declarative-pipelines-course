@@ -1,5 +1,3 @@
-import csv
-
 # ============================================
 # PRODUCT TYPES (Master List)
 # ============================================
@@ -115,31 +113,21 @@ def catalog_changes_feb_10(products):
     return catalog + [added], (added["product_id"], corrected_id, removed_id)
 
 
-def write_product_reference(products, path, snapshot_date, snapshot_version):
-    """Write the catalog system's product reference or snapshot CSV"""
-    columns = ["product_id", "product_name", "category", "unit_price",
-               "currency_code", "is_active", "snapshot_date", "snapshot_version"]
-
-    with open(path, "w", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(columns)
-        for product in products:
-            writer.writerow([
-                product["product_id"],
-                product["product_name"],
-                product["category"],
-                f"{product['unit_price']:.2f}",
-                product["currency_code"],
-                str(product["is_active"]).lower(),
-                snapshot_date,
-                snapshot_version,
-            ])
+def product_rows(products, snapshot_date, snapshot_version):
+    """The catalog system's product reference or snapshot, one row per product"""
+    return [{
+        "product_id": product["product_id"],
+        "product_name": product["product_name"],
+        "category": product["category"],
+        "unit_price": product["unit_price"],
+        "currency_code": product["currency_code"],
+        "is_active": str(product["is_active"]).lower(),
+        "snapshot_date": snapshot_date,
+        "snapshot_version": snapshot_version,
+    } for product in products]
 
 
 if __name__ == "__main__":
     products = generate_products()
-    write_product_reference(products, "product_reference_test.csv", "2025-12-31", "v001")
-
     print(f"Generated {len(products)} products")
     print(f"Categories: {len({p['category'] for p in products})}")
-    print(f"Saved to: product_reference_test.csv")

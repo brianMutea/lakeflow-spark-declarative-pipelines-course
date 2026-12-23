@@ -15,24 +15,26 @@ METRIC_QUERIES = {
 
 def compare_results(spark, manifest):
     """Measure the learner's tables, compare them with the manifest, then reveal the planted cases"""
-    # Bronze tables only ever add rows, so they're checked against everything released so far
-    expected = [r for r in manifest["expected_results"]
-                if r["scope"] == "cumulative" or not r["target_table"].startswith("bronze.")]
+    window = "the history" if manifest["window"] == "history" else manifest["window"]
+    print(f"Results up to {window}")
 
-    print(f"Results for {manifest['release_id']}")
-    for row in expected:
+    # Every source lands from the start, so some tables are only built in later chapters
+    not_built = []
+    for row in manifest["expected_results"]:
         table = f"{C.CATALOG}.{row['target_table']}"
-        try:
-            actual = spark.sql(METRIC_QUERIES[row["metric_name"]].format(table=table)).first()[0]
-        except Exception:
-            print(f"  {row['target_table']:<32}{row['metric_name']:<28}table not found")
+        if not spark.catalog.tableExists(table):
+            if row["target_table"] not in not_built:
+                not_built.append(row["target_table"])
             continue
+        actual = spark.sql(METRIC_QUERIES[row["metric_name"]].format(table=table)).first()[0]
         passed = actual is not None and abs(float(actual) - row["expected_value"]) < 0.005
         print(f"  {row['target_table']:<32}{row['metric_name']:<28}expected {row['expected_value']}, "
               f"found {actual}  {'PASS' if passed else 'FAIL'}")
+    if not_built:
+        print(f"  Not built yet: {', '.join(not_built)}")
 
     if manifest["planted_cases"]:
-        print(f"Planted cases in {manifest['release_id']}")
+        print(f"Planted cases that landed with {window}")
         # One line per case, listing the records it covers
         cases = {}
         for case in manifest["planted_cases"]:

@@ -1,11 +1,12 @@
 import json
 import os
 import shutil
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import config as C
 from .checksums import compare_with_reference
-from .deliveries import write_deliveries
+from .files import HISTORY, all_windows
+from .landing import write_landing_files
 from .testkit import compare_results
 
 VOLUME_ROOT = f"/Volumes/{C.CATALOG}"
@@ -13,9 +14,9 @@ PREPARED = f"{VOLUME_ROOT}/landing/prepared"
 SOURCE_FILES = f"{VOLUME_ROOT}/landing/source_files"
 ORDER_FILES = f"{VOLUME_ROOT}/sandbox/order_files"
 
-# The course keeps its own records next to the prepared deliveries
+# The course keeps its own records next to the prepared files
 DATASET_INFO = f"{PREPARED}/_course/dataset.json"
-RELEASE_LOG = f"{PREPARED}/_course/release_log.json"
+LANDING_LOG = f"{PREPARED}/_course/landing_log.json"
 
 
 def read_json(path, default=None):
@@ -31,12 +32,17 @@ def write_json(path, value):
         json.dump(value, f, indent=2)
 
 
-def read_manifest(release_id):
-    return read_json(f"{PREPARED}/{release_id}/manifest.json")
+def read_manifest(window):
+    return read_json(f"{PREPARED}/{window}/manifest.json")
 
 
-def released_ids():
-    return [entry["release_id"] for entry in read_json(RELEASE_LOG, [])]
+def landed_windows():
+    return [entry["window"] for entry in read_json(LANDING_LOG, [])]
+
+
+def window_for(day):
+    """The window a day belongs to. Every 2025 day is part of the history."""
+    return HISTORY if date.fromisoformat(day) <= C.HISTORY_END else day
 
 
 def get_spark():
@@ -65,10 +71,11 @@ def setup_solis_data(force=False):
     if info.get("dataset_version") == C.DATASET_VERSION and not force:
         print("  already prepared, skipping (run setup_solis_data(force=True) to rebuild)")
     else:
-        # Rebuilding only replaces the prepared files. Released files and the release log stay.
-        for release_id in C.RELEASE_ORDER:
-            shutil.rmtree(f"{PREPARED}/{release_id}", ignore_errors=True)
-        write_deliveries(PREPARED)
+        # Rebuilding only replaces the prepared files. Landed files and the landing log stay.
+        for entry in os.listdir(PREPARED):
+            if entry != "_course":
+                shutil.rmtree(f"{PREPARED}/{entry}")
+        write_landing_files(PREPARED)
         write_json(DATASET_INFO, {"dataset_version": C.DATASET_VERSION})
 
     print("3. Checking every prepared file against the reference checksums")
@@ -85,60 +92,86 @@ def setup_solis_data(force=False):
 
 
 # ============================================
-# DELIVERIES
+# LANDING
 # ============================================
-def release(release_id):
-    """Copy one delivery's files into landing.source_files, in course order"""
-    if release_id not in C.RELEASE_ORDER:
-        raise ValueError(f"{release_id} isn't a course delivery.")
-
-    log = read_json(RELEASE_LOG, [])
-    if release_id in released_ids():
-        print(f"{release_id} was already released. Nothing to do.")
-        return
-
-    next_id = C.RELEASE_ORDER[len(log)]
-    if release_id != next_id:
-        raise ValueError(f"Deliveries go out in order. The next one is {next_id}.")
-
-    manifest = read_manifest(release_id)
+def land_window(window):
+    """Copy one window's files into landing.source_files"""
+    manifest = read_manifest(window)
     for file in manifest["files"]:
         target = f"{SOURCE_FILES}/{file['path']}"
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(f"{PREPARED}/{release_id}/{file['path']}", target)
+        shutil.copyfile(f"{PREPARED}/{window}/{file['path']}", target)
 
-    # Record the release only once every file is in place
-    log.append({"release_id": release_id, "released_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    write_json(RELEASE_LOG, log)
+    # Record the window only once every file is in place
+    log = read_json(LANDING_LOG, [])
+    log.append({"window": window, "landed_at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    write_json(LANDING_LOG, log)
+    return len(manifest["files"])
 
-    count = len(manifest["files"])
-    print(f"Released {release_id}: {count} {'file' if count == 1 else 'files'} delivered to landing.source_files")
 
-
-def released():
-    """List the deliveries released so far"""
-    log = read_json(RELEASE_LOG, [])
-    if not log:
-        print("No deliveries released yet.")
+def load_history():
+    """Land every file that arrived in 2025, once"""
+    if read_manifest(HISTORY) is None:
+        raise ValueError("Solis's data isn't prepared. Run setup_solis_data() first.")
+    if HISTORY in landed_windows():
+        print("The history has already landed. Nothing to do.")
         return
 
-    print("Released deliveries:")
+    count = land_window(HISTORY)
+    print(f"Loaded the history: {count} files in landing.source_files")
+
+
+def land_day(start_date, end_date=None):
+    """Land the files that arrived for one day, or for every day from start_date to end_date.
+
+    Our pipeline runs at 2 a.m. UTC, and that's the cut-off. land_day("2026-01-01") lands every file
+    that arrived after 02:00 on January 1 and up to 02:00 on January 2. Days land in order.
+    """
+    first = date.fromisoformat(start_date)
+    last = date.fromisoformat(end_date or start_date)
+    if last < first:
+        raise ValueError("end_date comes before start_date.")
+    if first < C.FIRST_DAY or last > C.LAST_DAY:
+        raise ValueError(f"The course lands days from {C.FIRST_DAY} to {C.LAST_DAY}.")
+    if HISTORY not in landed_windows():
+        raise ValueError("Run load_history() first.")
+
+    for n in range((last - first).days + 1):
+        day = (first + timedelta(days=n)).isoformat()
+        landed = landed_windows()
+        if day in landed:
+            print(f"{day} has already landed. Nothing to do.")
+            continue
+
+        next_day = all_windows()[len(landed)]
+        if day != next_day:
+            raise ValueError(f"Days land in order. The next one is {next_day}.")
+
+        count = land_window(day)
+        print(f"Landed {day}: {count} {'file' if count == 1 else 'files'} in landing.source_files")
+
+
+def landed():
+    """List what has landed so far"""
+    log = read_json(LANDING_LOG, [])
+    if not log:
+        print("Nothing has landed yet. Run load_history() first.")
+        return
+
+    print("Landed so far:")
     for entry in log:
-        print(f"  {entry['release_id']}  released {entry['released_at']}")
+        print(f"  {entry['window']:<12} landed {entry['landed_at']}")
 
 
-def show_release(release_id):
-    """List the files a delivery brings and where they land"""
-    manifest = read_manifest(release_id)
+def show_day(day):
+    """List the files that arrive for a day and where they land. Any 2025 day shows the history."""
+    window = window_for(day)
+    manifest = read_manifest(window)
     if manifest is None:
-        raise ValueError(f"{release_id} isn't prepared. Run setup_solis_data() first.")
+        raise ValueError(f"{day} isn't prepared. Run setup_solis_data() first.")
 
-    status = "released" if release_id in released_ids() else "not released yet"
-    dates = manifest["first_business_date"]
-    if manifest["last_business_date"] != dates:
-        dates += f" to {manifest['last_business_date']}"
-
-    print(f"{release_id} ({status}), business dates {dates}")
+    status = "landed" if window in landed_windows() else "not landed yet"
+    print(f"{'The history' if window == HISTORY else window} ({status}), {len(manifest['files'])} files")
     for file in manifest["files"][:10]:
         print(f"  {file['system']:<4} {file['entity']:<18} landing/source_files/{file['path']}")
     if len(manifest["files"]) > 10:
@@ -147,12 +180,13 @@ def show_release(release_id):
         print(f"  kafka {events['records']} events for {events['topic']}")
 
 
-def check_results(release_id):
-    """Compare the learner's tables with the expected results for a released delivery"""
-    if release_id not in released_ids():
-        raise ValueError(f"{release_id} hasn't been released yet.")
+def check_results(day):
+    """Compare the learner's tables with what they should hold once everything up to day has landed"""
+    window = window_for(day)
+    if window not in landed_windows():
+        raise ValueError(f"{day} hasn't landed yet.")
 
-    compare_results(get_spark(), read_manifest(release_id))
+    compare_results(get_spark(), read_manifest(window))
 
 
 # ============================================
@@ -238,17 +272,17 @@ def verify_setup():
     results.append(("Prepared files", not problems,
                     f"{len(problems)} files don't match the reference. Run setup_solis_data(force=True)."))
 
-    # landing.source_files should hold exactly the files of the released deliveries
+    # landing.source_files should hold exactly the files that have landed
     expected = set()
-    for release_id in released_ids():
-        manifest = read_manifest(release_id) or {"files": []}
+    for window in landed_windows():
+        manifest = read_manifest(window) or {"files": []}
         expected |= {file["path"] for file in manifest["files"]}
     delivered = set()
     for root, _, files in os.walk(SOURCE_FILES):
         for name in files:
             delivered.add(os.path.relpath(os.path.join(root, name), SOURCE_FILES))
     results.append(("Delivered files", delivered == expected,
-                    "landing.source_files doesn't match the released deliveries. Run reset_lab('setup')."))
+                    "landing.source_files doesn't match what has landed. Run reset_lab('setup')."))
 
     print("Setup check")
     for name, passed, hint in results:
@@ -271,5 +305,5 @@ def reset_lab(name):
             shutil.rmtree(path)
         else:
             os.remove(path)
-    write_json(RELEASE_LOG, [])
-    print("Cleared landing.source_files and the release history. Release d000 to start again.")
+    write_json(LANDING_LOG, [])
+    print("Cleared landing.source_files and the landing log. Run load_history() to start again.")

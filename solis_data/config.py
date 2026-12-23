@@ -1,8 +1,8 @@
 """Fixed settings for the Solis course data."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
-DATASET_VERSION = "1.1.0"
+DATASET_VERSION = "2.0.0"
 
 CATALOG = "solis_dev"
 
@@ -29,7 +29,7 @@ ORDERS_PER_DAY_2026 = 30
 FIRST_ORDER_ID = 1001
 HISTORY_START = date(2025, 1, 1)
 HISTORY_END = date(2025, 12, 31)
-COURSE_END = date(2026, 2, 19)
+COURSE_END = date(2026, 2, 23)
 
 # APAC orders from the partner marketplace, numbered in their own block
 APAC_ORDERS_PER_DAY = 8
@@ -64,13 +64,10 @@ FRAUD_TOPIC = "solis.dev.fraud.order-events.v1"
 RETENTION_TOPIC = "solis.dev.orders.retention-test.v1"
 
 # ============================================
-# DELIVERIES
+# LANDING
 # ============================================
-# The order learners release them in
-RELEASE_ORDER = [
-    "d000", "d001", "d002", "d003_01", "d003_02", "d003_03",
-    "d004_01", "d004_02", "d004_03", "d005_01", "d005_02",
-    "d006_01", "d006_02", "d007_01", "d007_02", "d008", "d009",
-    "d010", "d011_01", "d011_02", "d012_01", "d012_02", "d013",
-    "d014_01", "d014_02",
-]
+# Our pipeline runs at 2 a.m. UTC, and that's the cut-off for the files it picks up.
+# land_day("2026-01-01") lands every file that arrives after 02:00 on January 1 and up to 02:00 on January 2.
+PIPELINE_RUN = time(2, 0)
+FIRST_DAY = date(2026, 1, 1)
+LAST_DAY = date(2026, 2, 23)
