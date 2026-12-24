@@ -200,7 +200,7 @@ def write_landing_files(folder):
                           "The EU flow fails, the US flow loads", 10)
         return lines
 
-    # A bad delivery: six US orders with problems, and a control file whose totals don't match
+    # A bad export: six US orders with problems, and a control file whose totals don't match
     bad_day = date(2026, 2, 21)
     bad_orders = [dict(o, lines=[dict(line) for line in o["lines"]]) for o in on_time_orders
                   if o["business_date"] == bad_day]
@@ -261,7 +261,7 @@ def write_landing_files(folder):
     eu_events = [order_event(o, sent_at) for o in on_time_orders if o["business_date"] == failed_day and o["region"] == "eu"]
     landing.add_json_lines(path, "oms", "order_events", [to_json(e) for e in eu_events], sent_at)
 
-    # The order system's control totals for the bad delivery
+    # The order system's control totals for the bad export
     controls = []
     for region in ["us", "eu"]:
         region_orders = [o for o in bad_orders if o["region"] == region]

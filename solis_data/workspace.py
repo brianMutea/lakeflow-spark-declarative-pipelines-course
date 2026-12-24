@@ -277,11 +277,11 @@ def verify_setup():
     for window in landed_windows():
         manifest = read_manifest(window) or {"files": []}
         expected |= {file["path"] for file in manifest["files"]}
-    delivered = set()
+    landed_files = set()
     for root, _, files in os.walk(SOURCE_FILES):
         for name in files:
-            delivered.add(os.path.relpath(os.path.join(root, name), SOURCE_FILES))
-    results.append(("Delivered files", delivered == expected,
+            landed_files.add(os.path.relpath(os.path.join(root, name), SOURCE_FILES))
+    results.append(("Landed files", landed_files == expected,
                     "landing.source_files doesn't match what has landed. Run reset_lab('setup')."))
 
     print("Setup check")
