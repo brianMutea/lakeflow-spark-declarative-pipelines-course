@@ -20,7 +20,7 @@ Solis's data comes from five systems: the order system, the payment provider, th
 
 Our pipeline runs at 2 a.m. UTC, and that's the cut-off for the files it picks up. `land_day("2026-01-01")` lands every file that arrived after 02:00 on January 1 and up to 02:00 on January 2. Orders come in until midnight, so each day's order export arrives after midnight and lands with that day. Days land in order, so everyone starts each lab with the same files.
 
-Folders are named by business date, the day the records belong to, for example `oms/order_events/eu/2025-12-31/`. A file that arrives on time is named by its business date too, like `orders_eu_20251231_001.json`. A file that arrives after the 2 a.m. run is late. It stays in its business-date folder and is named by the day it arrived, like `2025-12-31/orders_eu_20260101_001.json`, and it lands with that day. Every source lands every day, even before a chapter's pipeline reads it.
+Folders are named by business date, the day the records belong to, for example `oms/order_events/eu/2025-12-31/`. A file that arrives on time is named by its business date too, like `orders_eu_20251231_001.json`. A file that arrives after the 2 a.m. run is late. It stays in its business-date folder and is named by the day it arrived, like `2025-12-31/orders_eu_20260101_001.json`, and it lands with that day. Every source lands every day, even before a chapter's pipeline reads it. The APAC partner marketplace's past orders are the exception to the daily folders: they arrive once, as monthly files in `oms/order_history/apac/`.
 
 | Helper | What it does |
 | --- | --- |

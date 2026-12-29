@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, time
 
-DATASET_VERSION = "2.0.0"
+DATASET_VERSION = "2.1.0"
 
 CATALOG = "solis_dev"
 

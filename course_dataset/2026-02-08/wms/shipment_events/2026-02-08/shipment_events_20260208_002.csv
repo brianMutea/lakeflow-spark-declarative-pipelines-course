@@ -1,0 +1,2 @@
+shipment_event_id,shipment_id,order_id,shipment_status,sequence_number,occurred_at,published_at
+ee979bc7-21ff-40df-99f8-3895dfb68a98,SHP700751,700751,delivered,3,2026-02-08T22:42:16Z,2026-02-08T23:04:16Z

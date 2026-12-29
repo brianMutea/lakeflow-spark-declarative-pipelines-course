@@ -111,7 +111,8 @@ class Landing:
     def add_kafka_events(self, day, name, topic, events):
         """Events a helper publishes to Kafka later. They aren't copied into landing.source_files."""
         self.kafka_events.append({"window": window_name(day), "path": f"kafka/{name}.json", "topic": topic,
-                                  "content": "\n".join(to_json(e) for e in events) + "\n", "records": len(events)})
+                                  "content": "\n".join(to_json(e) for e in events) + "\n", "records": len(events),
+                                  "events": [json.loads(to_json(e)) for e in events]})
 
     def plant(self, path, case_id, case_name, entity_type, entity_id, expected_outcome, chapter):
         """Record a planted case. path is the file that carries it, so the case lands with that file."""
@@ -138,6 +139,7 @@ class Landing:
             raise ValueError(f"Every window needs files. Check: {sorted(set(windows) ^ set(all_windows()))}")
 
         landed = []
+        published = []  # Kafka events, which also end up in bronze
         for window in all_windows():
             files = sorted(windows[window], key=lambda f: f["path"])
             for file in files:
@@ -147,8 +149,9 @@ class Landing:
                 write_text(os.path.join(folder, window, events["path"]), events["content"])
 
             landed += files
+            published += kafka_events
             paths = {f["path"] for f in files + kafka_events}
-            write_manifest(folder, window, files, kafka_events, landed,
+            write_manifest(folder, window, files, kafka_events, landed, published,
                            [c for c in self.planted_cases if c["path"] in paths])
             print(f"  prepared {window}: {len(files)} {'file' if len(files) == 1 else 'files'}")
 
@@ -174,7 +177,7 @@ def table_metrics(table, rows, records):
     return metrics
 
 
-def write_manifest(folder, window, files, kafka_events, landed, planted_cases):
+def write_manifest(folder, window, files, kafka_events, landed, published, planted_cases):
     """A window's files, and what the tables should hold once everything up to this window has landed"""
     by_table = {}
     for file in landed:
@@ -187,6 +190,9 @@ def write_manifest(folder, window, files, kafka_events, landed, planted_cases):
             table_files = table_files[-1:]
         rows = sum(f["rows"] for f in table_files)
         records = [r for f in table_files for r in f["records"]]
+        if table == "bronze.oms_order_events":
+            rows += sum(e["records"] for e in published)
+            records += [r for e in published for r in e["events"]]
         for metric, value in table_metrics(table, rows, records).items():
             expected.append({"target_table": table, "metric_name": metric, "expected_value": value})
 

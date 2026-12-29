@@ -37,12 +37,12 @@ def order_file_path(region, business_day, sequence=1, arrival_day=None):
     return f"oms/order_events/{region}/{business_day.isoformat()}/orders_{region}_{stamp:%Y%m%d}_{sequence:03d}.json"
 
 
-def payment_file_path(period, stamp):
-    return f"psp/payment_events/{period}/payment_events_{stamp}_001.json"
+def payment_file_path(period, stamp, sequence=1):
+    return f"psp/payment_events/{period}/payment_events_{stamp}_{sequence:03d}.json"
 
 
-def shipment_file_path(period, stamp):
-    return f"wms/shipment_events/{period}/shipment_events_{stamp}_001.csv"
+def shipment_file_path(period, stamp, sequence=1):
+    return f"wms/shipment_events/{period}/shipment_events_{stamp}_{sequence:03d}.csv"
 
 
 def event_period(day):
@@ -75,15 +75,15 @@ def group_events(events):
     return groups.items()
 
 
-def add_payment_files(landing, events):
+def add_payment_files(landing, events, sequence=1):
     for (period, stamp), group in group_events(events):
-        landing.add_json_lines(payment_file_path(period, stamp), "psp", "payment_events",
+        landing.add_json_lines(payment_file_path(period, stamp, sequence), "psp", "payment_events",
                                [to_json(e) for e in group], latest_published(group))
 
 
-def add_shipment_files(landing, events):
+def add_shipment_files(landing, events, sequence=1):
     for (period, stamp), group in group_events(events):
-        landing.add_csv(shipment_file_path(period, stamp), "wms", "shipment_events", group, latest_published(group))
+        landing.add_csv(shipment_file_path(period, stamp, sequence), "wms", "shipment_events", group, latest_published(group))
 
 
 def add_catalog(landing, products, entity, as_of, version, arrived_at):
@@ -160,6 +160,14 @@ def write_landing_files(folder):
     orders += extra_orders
     on_time_orders += extra_orders
     payments += extra_payments
+
+    # Solis's own APAC storefront takes its first orders on launch day. They're paid and shipped
+    # like any other order, with their own random generator so nothing else changes.
+    launch_rng = random.Random(C.SEED + 2)
+    launch_day = [o for o in apac_orders if o["business_date"] == C.APAC_LAUNCH_DAY]
+    apac_payments = generate_payments(launch_rng, launch_day, clean_days={C.APAC_LAUNCH_DAY},
+                                      first_number=max(int(e["payment_id"][3:]) for e in payments) + 1)
+    apac_shipments = generate_shipments(launch_rng, first_capture_times(apac_payments))
 
     landing = Landing()
 
@@ -322,6 +330,8 @@ def write_landing_files(folder):
                           "Two captured payments for one order", "payment", event["payment_id"],
                           "Both captures count, one order, $259.98 captured", 3)
 
+    add_payment_files(landing, apac_payments, sequence=2)
+
     # --- Warehouse events ---
     # One shipment's "shipped" event arrives on February 16, after its "delivered" event
     by_shipment = {}
@@ -336,6 +346,8 @@ def write_landing_files(folder):
     landing.plant(path, "shipment_out_of_sequence", "Shipped event after delivered", "shipment",
                   shipped["shipment_id"], "Latest status stays delivered", 6)
 
+    add_shipment_files(landing, apac_shipments, sequence=2)
+
     # --- Catalog corrections ---
     catalog = change_category(products, *C.CATEGORY_CORRECTION)
     path = add_catalog(landing, catalog, "product_reference", jan_4, "v002", datetime(2026, 1, 5, 9, 0))
@@ -348,16 +360,16 @@ def write_landing_files(folder):
                   C.SECOND_CATEGORY_CHANGE[0], "The materialized view follows the change", 4)
 
     # --- The APAC partner's archive, handed over on February 1, then the live feed ---
+    # The archive has its own folder, so the daily order exports don't pick it up
     archive_sent_at = datetime(2026, 2, 1, 10, 0)
     for month_start in [date(2025, 11, 1), date(2025, 12, 1), date(2026, 1, 1)]:
         month = [o for o in apac_orders if o["business_date"].replace(day=1) == month_start]
-        path = f"oms/order_events/apac/{month_start:%Y-%m}/orders_apac_{month_start:%Y%m}_001.json"
+        path = f"oms/order_history/apac/{month_start:%Y-%m}/orders_apac_{month_start:%Y%m}_001.json"
         landing.add_json_lines(path, "oms", "order_events", [to_json(order_event(o, archive_sent_at)) for o in month],
                                archive_sent_at)
 
     # The live feed starts by sending the last week of January again, which the partner already sent
     overlap = [o for o in apac_orders if date(2026, 1, 26) <= o["business_date"] <= date(2026, 1, 31)]
-    launch_day = [o for o in apac_orders if o["business_date"] == C.APAC_LAUNCH_DAY]
     live_events = [order_event(o, datetime(2026, 2, 2, 0, 5)) for o in overlap]
     live_events += [order_event(o, o["placed_at"] + timedelta(seconds=30)) for o in launch_day]
     landing.add_kafka_events(C.APAC_LAUNCH_DAY, "apac_orders", C.APAC_ORDERS_TOPIC, live_events)
@@ -402,7 +414,7 @@ def write_landing_files(folder):
 
     # --- The payment provider's settlement extracts and their revisions ---
     sent_at = datetime(2026, 2, 16, 23, 0)
-    settlements = generate_settlements(on_days(payments, C.HISTORY_START, date(2026, 2, 16)),
+    settlements = generate_settlements(on_days(payments + apac_payments, C.HISTORY_START, date(2026, 2, 16)),
                                        date(2025, 11, 1), date(2026, 2, 16), sent_at)
     landing.add_csv("psp/settlements/2026-02-16/settlements_20260216_v001.csv", "psp", "settlements",
                     settlements, sent_at)
